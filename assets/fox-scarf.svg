@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="戴圍巾的北海道狐狸">
+  <ellipse cx="110" cy="205" rx="74" ry="11" fill="#9bcbd7" opacity=".35"/>
+  <path d="M43 116 40 28l53 48 17-5 17 5 53-48-3 88q18 66-67 72-85-6-67-72Z" fill="#ef995f" stroke="#bb6d49" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M53 96 53 52l31 31zm114 0V52l-31 31z" fill="#f4c3bf"/>
+  <path d="M44 119q23 24 47 21l19-12 19 12q24 3 47-21-12 59-66 63-54-4-66-63Z" fill="#fffaf4"/>
+  <path d="M105 130h10l-5 9z" fill="#634d50"/><path d="M102 146q8 8 16 0" fill="none" stroke="#634d50" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="79" cy="110" r="5" fill="#503f42"/><circle cx="141" cy="110" r="5" fill="#503f42"/>
+  <circle cx="65" cy="127" r="10" fill="#efafae" opacity=".75"/><circle cx="155" cy="127" r="10" fill="#efafae" opacity=".75"/>
+  <path d="M58 163q52 20 104 0l-7 28q-45 15-90 0z" fill="#d6647c"/><path d="M150 174q27 11 27 37l-16-4-10 5-2-38Z" fill="#c95e77"/>
+  <path d="M79 179v18m62-18v18" stroke="#fff0e5" stroke-width="10" stroke-linecap="round"/>
+  <path d="M58 23v13M51 29h14M178 17v14m-7-7h14M185 75v12m-6-6h12" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+</svg>

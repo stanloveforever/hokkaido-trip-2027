@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 210" role="img" aria-label="鄂霍次克海流冰與破冰船">
+  <defs><linearGradient id="water" x2="0" y2="1"><stop stop-color="#a8dce9"/><stop offset="1" stop-color="#65adc5"/></linearGradient></defs>
+  <circle cx="270" cy="50" r="30" fill="#fff0bb"/>
+  <path d="M0 116q55-14 100 0t92 0q50-14 94 0t54 0v94H0z" fill="url(#water)"/>
+  <path d="M35 157 77 143l28 12-13 20H48zM217 158l42-17 45 15-13 19h-56zM139 182l35-12 36 10-8 16h-55z" fill="#f8fdff" stroke="#cae9f2" stroke-width="3"/>
+  <path d="M92 117h157l-20 31H113z" fill="#d66f79"/><path d="M125 73h81v44h-81z" fill="#fff9f2"/><path d="M139 83h19v17h-19zm30 0h19v17h-19z" fill="#7eb9cc"/><path d="M177 54v19m0-18 31 14h-31" stroke="#397e9a" stroke-width="5" fill="#fff"/><path d="M224 112h34" stroke="#397e9a" stroke-width="6" stroke-linecap="round"/>
+  <path d="M21 182q35 7 67 0m205 9q22 6 43-1" fill="none" stroke="#dff6fa" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#fff"><circle cx="45" cy="53" r="4"/><circle cx="94" cy="32" r="3"/><circle cx="226" cy="36" r="4"/><circle cx="315" cy="86" r="3"/></g>
+</svg>

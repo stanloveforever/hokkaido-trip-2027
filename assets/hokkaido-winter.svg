@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-label="北海道雪山、紅磚倉庫與流冰插畫">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bde8f3"/><stop offset="1" stop-color="#f8dce7"/></linearGradient>
+    <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e8f7fb"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v400H0z"/>
+  <circle cx="1020" cy="85" r="45" fill="#fff4cc" opacity=".95"/>
+  <path d="M380 257 555 88l170 169zm195 0 180-140 170 140zm239 0 180-155 207 155z" fill="#8bb7c9"/>
+  <path d="m494 147 61-59 62 62-47-14-20 20-22-19zM694 162l61-45 62 51-62-16-30 20zM926 163l68-61 76 65-48-18-26 22-28-22z" fill="#f8fdff"/>
+  <path d="M0 254q160-44 294 3t301 8q205-38 357 1t248-7v141H0z" fill="#d7eef5"/>
+  <path d="M0 310q192-44 350 0t354-6q250-45 496 0v96H0z" fill="url(#snow)"/>
+  <g transform="translate(680 234)">
+    <rect x="0" y="20" width="133" height="65" rx="5" fill="#c87570"/><path d="M-8 22 66-10l75 32z" fill="#9f5659"/><rect x="15" y="38" width="29" height="26" rx="3" fill="#f4d99d"/><rect x="54" y="38" width="29" height="26" rx="3" fill="#f4d99d"/><rect x="93" y="38" width="26" height="26" rx="3" fill="#f4d99d"/><path d="M0 72h133" stroke="#a95f60" stroke-width="5"/>
+  </g>
+  <g transform="translate(960 273)"><path d="M-54 15q54-32 116 0l-17 31H-37z" fill="#4e8ca7"/><path d="M-4-33v48m0-47 30 18H-4" fill="none" stroke="#497d91" stroke-width="5"/><path d="M-66 48q39-18 73 0t71 0" fill="none" stroke="#9bcfdc" stroke-width="8" stroke-linecap="round"/></g>
+  <g fill="#fff" opacity=".95"><circle cx="72" cy="80" r="5"/><circle cx="264" cy="47" r="4"/><circle cx="401" cy="92" r="3"/><circle cx="625" cy="44" r="4"/><circle cx="845" cy="60" r="5"/><circle cx="1110" cy="156" r="4"/><circle cx="103" cy="184" r="4"/><circle cx="330" cy="161" r="3"/><circle cx="791" cy="124" r="3"/><circle cx="1166" cy="42" r="3"/></g>
+  <g fill="#9cc8d0"><path d="m249 269 17-41 17 41z"/><rect x="263" y="266" width="6" height="28"/><path d="m322 265 13-31 13 31z"/><rect x="332" y="264" width="5" height="25"/><path d="m1058 284 18-43 18 43z"/><rect x="1073" y="282" width="6" height="31"/></g>
+</svg>
