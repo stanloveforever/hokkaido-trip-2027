@@ -122,6 +122,33 @@
     .weather-link strong{font-size:.9rem;overflow-wrap:anywhere}
     .weather-link span{font-size:.8rem;color:#315e70;white-space:nowrap}
     .weather-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+
+    /* 每日景點座標預報 */
+    .weather-date-notice{font-size:.85rem;line-height:1.65;background:#fff5e8;border:1px solid #eed8b8;border-radius:12px;padding:11px 13px;color:#775a38}
+    .forecast-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+    .forecast-field{display:flex;flex-direction:column;gap:6px;flex:1 1 220px;min-width:0;font-size:.83rem;font-weight:700}
+    .forecast-field select{font:inherit;font-size:16px;min-width:0;width:100%;min-height:44px;border:1px solid #b9d0dc;border-radius:10px;padding:10px;background:#fff;color:var(--ink)}
+    .forecast-field select:focus-visible{outline:3px solid #e69a5d;outline-offset:2px}
+    .forecast-date{flex-basis:200px}
+    .forecast-refresh{min-height:44px;padding:9px 13px}.forecast-refresh:disabled{opacity:.5}
+    .weather-load-status{font-size:.88rem;color:#315e70;line-height:1.6}.weather-load-status:empty{display:none}
+    .forecast-result{margin-top:15px;min-width:0}.weather-empty{font-size:.9rem;padding:13px;background:#eff8fa;border-radius:12px}
+    .forecast-summary{padding:15px;background:#eff8fa;border:1px solid #c6e0e6;border-radius:14px}
+    .forecast-summary>strong{display:block;font-size:.85rem}.forecast-condition{font-size:1.4rem;font-weight:800;margin-top:6px}
+    .forecast-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+    .forecast-stats>div{min-width:0;background:#fff;border:1px solid #d9e5ea;border-radius:12px;padding:12px}
+    .forecast-stats dt{color:var(--muted);font-size:.78rem}.forecast-stats dd{margin:5px 0 0;font-size:1rem;font-weight:750;overflow-wrap:anywhere}
+    .forecast-hourly-title{margin:18px 0 0;font-size:.95rem}
+    .forecast-table-scroll{max-width:100%;overflow-x:auto;border:1px solid #d0e3e9;border-radius:12px;background:#fff}
+    .forecast-table-scroll:focus-visible{outline:3px solid #e69a5d;outline-offset:2px}
+    .forecast-table{width:100%;min-width:650px;border-collapse:collapse;font-size:.82rem;text-align:left}
+    .forecast-table caption{padding:9px;text-align:left;color:var(--muted);font-size:.78rem}
+    .forecast-table th,.forecast-table td{padding:10px;white-space:nowrap;border-top:1px solid #deebef}
+    .forecast-table thead th{background:#eaf5f8}.forecast-table tbody th{background:#f5fafb}
+    .weather-tools-details,.weather-method{border-top:1px solid var(--line);padding-top:12px;margin-top:15px}
+    .weather-tools-details>summary,.weather-method>summary{cursor:pointer;font-size:.85rem;font-weight:750;min-height:34px}
+    .weather-tools-details .weather-links{margin-top:10px}.forecast-credit a,.weather-method a{color:#315e70}
+    .weather-method>a{font-size:.82rem}.forecast-credit{margin-bottom:0}
   </style>
 </head>
 <body>
@@ -322,25 +349,153 @@
       ['kushiro','abashiri'],['abashiri'],['abashiri','kamikawa','sapporo'],
       ['sapporo'],['sapporo'],['sapporo']
     ];
+
+// 固定行程地點；不使用裝置定位，也不傳送個人預約資料。
+    const forecastPoints={
+      hakodate:{name:'函館站／住宿附近',lat:41.77374,lon:140.72640,source:'https://zh.wikipedia.org/wiki/函館車站'},
+      goryokaku:{name:'五稜郭公園附近',lat:41.79672,lon:140.75684,source:'https://mapcarta.com/ja/W39635898'},
+      yukura:{name:'湯倉神社／湯之川附近',lat:41.78211,lon:140.79102,source:'https://www.hakodate.travel/cht/sightseeing-spots/shrine-temple-church/yukura-shrine/'},
+      toya:{name:'洞爺湖溫泉街／湖畔附近',lat:42.56200,lon:140.82000,source:'https://codh.ex.nii.ac.jp/digital-typhoon/amedas/21237/'},
+      date:{name:'伊達神社附近',lat:42.47917,lon:140.86424,source:'https://geoshape.ex.nii.ac.jp/nrct-poi/resource/01/010000251800.html'},
+      sapporo:{name:'札幌市中心／大通公園附近',lat:43.06073,lon:141.35358,source:'https://odori-park.jp/about/'},
+      akan:{name:'阿寒湖溫泉街／鶴雅附近',lat:43.43323,lon:144.09619,source:'https://kankojapan.jp/hokkaido/doto/akanko.html'},
+      bihoro:{name:'美幌神社附近',lat:43.81930,lon:144.09899,source:'https://ryujin.metasato.com/ryujin/183_bihoro_ryujinsha/ryujinDetail.html'},
+      abashiri:{name:'網走 Aurora 碼頭附近',lat:44.02197,lon:144.27380,source:'https://www.navitime.co.jp/poi?spot=02301-1500267'},
+      kangoku:{name:'網走監獄博物館附近',lat:43.99569,lon:144.22928,source:'https://mapcarta.com/ja/W409818895'},
+      utoro:{name:'宇登呂／LANTOKO 集合點附近',lat:44.07229,lon:144.99134,source:'https://drift-ice.com/tw/access/'},
+      fox:{name:'溫根湯／北きつね牧場附近',lat:43.75574,lon:143.49715,source:'https://mapcarta.com/ja/W813362273'},
+      shio:{name:'塩別つるつる溫泉附近',lat:43.73855,lon:143.42041,source:'https://hokkaidodo.jp/onsen/shiobetsu/'},
+      jingu:{name:'北海道神宮／圓山附近',lat:43.05424,lon:141.30771,source:'https://en.wikipedia.org/wiki/Hokkaid%C5%8D_Shrine'},
+      otaru:{name:'小樽運河／堺町通附近',lat:43.19550,lon:141.00382,source:'https://kankojapan.jp/hokkaido/central_hokkaido/otarunga.html'},
+      buddha:{name:'頭大佛殿附近',lat:42.92056,lon:141.36275,source:'https://en.wikipedia.org/wiki/Hill_of_the_Buddha'},
+      mitsui:{name:'三井 Outlet 札幌北廣島附近',lat:42.97142,lon:141.47131,source:'https://mapcarta.com/ja/W537343864'},
+      chitose:{name:'新千歲機場附近',lat:42.77528,lon:141.69250,source:'https://www.data.jma.go.jp/obd/stats/koku/kikohyo/explanation.pdf'}
+    };
+    const dayForecastPoints=[
+      ['hakodate','goryokaku'],['yukura','toya','date','sapporo'],['sapporo','akan'],
+      ['akan','bihoro','abashiri','kangoku'],['abashiri','utoro'],['abashiri','fox','shio','sapporo'],
+      ['jingu','otaru','sapporo'],['sapporo','buddha','mitsui'],['sapporo','chitose']
+    ];
+    const forecastCache=new Map(),forecastPending=new Map(),forecastSelections=new Map();
+    const forecastDailyFields=['weather_code','temperature_2m_max','temperature_2m_min','precipitation_probability_max','snowfall_sum','wind_speed_10m_max','wind_gusts_10m_max'];
+    const forecastHourlyFields=['temperature_2m','apparent_temperature','weather_code','precipitation_probability','snowfall','wind_speed_10m','wind_gusts_10m'];
+    function forecastToday(){
+      const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(part=>[part.type,part.value]));
+      return p.year+'-'+p.month+'-'+p.day;
+    }
+    const forecastShift=(date,offset)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);};
+    const forecastInRange=(date,today)=>date>=today&&date<=forecastShift(today,6);
+    function forecastDescription(code){
+      const names={0:'☀️ 晴朗',1:'🌤️ 大致晴朗',2:'⛅ 局部多雲',3:'☁️ 陰天',45:'🌫️ 有霧',48:'🌫️ 霧凇',51:'🌦️ 毛毛雨',53:'🌦️ 毛毛雨',55:'🌧️ 較強毛毛雨',56:'🌧️ 凍毛毛雨',57:'🌧️ 凍毛毛雨',61:'🌧️ 小雨',63:'🌧️ 中雨',65:'🌧️ 大雨',66:'🌧️ 凍雨',67:'🌧️ 凍雨',71:'🌨️ 小雪',73:'🌨️ 中雪',75:'❄️ 大雪',77:'🌨️ 雪粒',80:'🌦️ 陣雨',81:'🌧️ 陣雨',82:'🌧️ 強陣雨',85:'🌨️ 陣雪',86:'❄️ 強陣雪',95:'⛈️ 雷雨',96:'⛈️ 雷雨伴冰雹',99:'⛈️ 雷雨伴冰雹'};
+      return typeof code==='number'&&names[code]?names[code]:'天氣資料暫缺';
+    }
+    const forecastNumber=(value,unit,digits=0)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(digits)+unit:'—';
+    function validForecast(data){
+      if(!data||data.timezone!=='Asia/Tokyo'||!Array.isArray(data.daily?.time)||!data.daily.time.length||!Array.isArray(data.hourly?.time))return false;
+      if(!data.daily.time.every(t=>typeof t==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t)))return false;
+      if(!forecastDailyFields.every(key=>Array.isArray(data.daily[key])&&data.daily[key].length===data.daily.time.length))return false;
+      if(!forecastHourlyFields.every(key=>Array.isArray(data.hourly[key])&&data.hourly[key].length===data.hourly.time.length))return false;
+      return data.daily_units?.snowfall_sum==='cm'&&data.daily_units?.wind_gusts_10m_max==='m/s'&&data.hourly_units?.snowfall==='cm'&&data.hourly_units?.wind_speed_10m==='m/s';
+    }
+    async function loadPointForecast(id,force=false){
+      const point=forecastPoints[id],key='hokkaido-point-weather-v2:'+id+':'+point.lat+','+point.lon;
+      if(forecastPending.has(id))return forecastPending.get(id);
+      let cached=forecastCache.get(id);
+      if(!cached){try{cached=JSON.parse(sessionStorage.getItem(key));}catch{}}
+      const age=cached?Date.now()-cached.fetchedAt:Infinity;
+      if(!force&&age>=0&&age<20*60*1000&&validForecast(cached?.data)&&cached.data.daily.time[0]===forecastToday()){
+        forecastCache.set(id,cached);return cached;
+      }
+      const pending=(async()=>{
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+        try{
+          const params=new URLSearchParams({latitude:String(point.lat),longitude:String(point.lon),daily:forecastDailyFields.join(','),hourly:forecastHourlyFields.join(','),timezone:'Asia/Tokyo',wind_speed_unit:'ms',forecast_days:'7'});
+          const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+          if(!response.ok)throw new Error('weather response');
+          const data=await response.json();if(!validForecast(data))throw new Error('weather format');
+          const value={data,fetchedAt:Date.now()};forecastCache.set(id,value);
+          try{sessionStorage.setItem(key,JSON.stringify(value));}catch{}
+          return value;
+        }finally{clearTimeout(timeout);}
+      })();
+      forecastPending.set(id,pending);
+      try{return await pending;}finally{forecastPending.delete(id);}
+    }
     function weatherCard(dayIndex){
-      const card=make('section','card weather-card');card.setAttribute('aria-label','沿途天氣預報');
-      card.append(make('div','section-tag','WEATHER'),make('h3','','🌨️ 沿途天氣預報'));
-      card.append(make('p','weather-note','日本氣象廳官方預報（日文），可查看各地三小時天氣、氣溫及風向風速。'));
-      const links=make('div','weather-links');
-      dayWeatherRegions[dayIndex].forEach(key=>{
-        const [name,code]=weatherRegions[key];const link=make('a','weather-link');
-        link.href='https://www.jma.go.jp/bosai/wdist/timeseries.html#area_type=offices&area_code='+code;
-        link.target='_blank';link.rel='noopener noreferrer';
-        link.append(make('strong','',name),make('span','','查看最新預報 ↗'));links.append(link);
-      });
-      card.append(links);
-      const tools=make('div','weather-tools');
-      [
+      const card=make('section','card weather-card');card.setAttribute('aria-label','景點天氣預報');
+      let today=forecastToday();
+      let state=forecastSelections.get(dayIndex);
+      if(!state){state={point:dayForecastPoints[dayIndex][0],date:today};forecastSelections.set(dayIndex,state);}
+      if(!forecastInRange(state.date,today))state.date=today;
+      card.append(make('div','section-tag','WEATHER'),make('h3','','🌨️ 景點 7 天天氣'));
+      const notice=make('p','weather-date-notice');card.append(notice);
+      const controls=make('div','forecast-controls'),locationLabel=make('label','forecast-field');locationLabel.append(make('span','','預報地點'));
+      const place=make('select');dayForecastPoints[dayIndex].forEach(id=>{const option=make('option','',forecastPoints[id].name);option.value=id;place.append(option);});place.value=state.point;locationLabel.append(place);
+      const dateLabel=make('label','forecast-field forecast-date');dateLabel.append(make('span','','預報日期（日本時間）'));const dateSelect=make('select');
+      function populateForecastDates(){dateSelect.replaceChildren();for(let n=0;n<7;n++){const value=forecastShift(today,n),option=make('option','',value.replaceAll('-','/'));option.value=value;dateSelect.append(option);}dateSelect.value=state.date;}
+      populateForecastDates();dateLabel.append(dateSelect);
+      const refresh=make('button','mini-button forecast-refresh','更新預報');refresh.type='button';controls.append(locationLabel,dateLabel,refresh);card.append(controls);
+      const status=make('p','weather-load-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+      const result=make('div','forecast-result');card.append(status,result);
+      const tools=make('details','weather-tools-details');tools.append(make('summary','','官方預報、降雪圖與警報'));
+      const official=make('div','weather-links');dayWeatherRegions[dayIndex].forEach(key=>{
+        const [name,code]=weatherRegions[key],link=make('a','weather-link');link.href='https://www.jma.go.jp/bosai/wdist/timeseries.html#area_type=offices&area_code='+code;link.target='_blank';link.rel='noopener noreferrer';link.append(make('strong','',name),make('span','','氣象廳預報 ↗'));official.append(link);
+      });tools.append(official);
+      const toolLinks=make('div','weather-tools');[
         ['北海道降雪・積雪圖 ↗','https://www.jma.go.jp/bosai/snow/#zoom:7/lat:43.436966/lon:143.695679/colordepth:deep/elements:snowd'],
         ['北海道警報・注意報 ↗','https://www.jma.go.jp/bosai/map.html#7/43.477/143.498/&elem=all&contents=warning']
-      ].forEach(([label,url])=>{const a=make('a','action',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';tools.append(a);});
-      card.append(tools,make('p','weather-note','預報日期以氣象廳頁面為準。行程日期尚未進入預報範圍時，請於出發前再查；天氣預報不代表道路開放或活動照常舉行。'));
-      return card;
+      ].forEach(([label,url])=>{const a=make('a','action',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';toolLinks.append(a);});tools.append(toolLinks);card.append(tools);
+      const credit=make('p','weather-note forecast-credit'),source=make('a','','Open-Meteo'),license=make('a','','CC BY 4.0');
+      source.href='https://open-meteo.com/';license.href='https://creativecommons.org/licenses/by/4.0/';[source,license].forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
+      credit.append('天氣資料：',source,' · ',license,'；數值四捨五入、天氣描述轉為中文。');card.append(credit);
+      const method=make('details','weather-method');method.append(make('summary','','預報位置與資料說明'));
+      method.append(make('p','weather-note','依景點附近座標查詢模式格點預報，並非現場實測；相鄰景點可能共用格點。顯示目前起算的 7 天預報，越遠不確定性越高。預估降雪量不是積雪深度，天氣預報也不代表道路開放或活動照常舉行。'));
+      const position=make('p','weather-note'),reference=make('a','','地點參考 ↗');reference.target='_blank';reference.rel='noopener noreferrer';method.append(position,reference);
+      const geoCredit=make('p','weather-note');const geoLink=make('a','','『日本歴史地名大系』施設・地点項目データセット（CODH作成）');geoLink.href='https://doi.org/10.20676/00000456';geoLink.target='_blank';geoLink.rel='noopener noreferrer';geoCredit.append('伊達神社座標參考：',geoLink,'，CC BY 4.0（座標經四捨五入）。');method.append(geoCredit);card.append(method);
+      let request=0;
+      function renderForecast(value,date){
+        const {data,fetchedAt}=value,index=data.daily.time.indexOf(date);result.replaceChildren();
+        if(index<0){result.append(make('p','weather-empty','此日期尚無可用預報，請選擇近期日期或稍後更新。'));return;}
+        const label='每日預報';
+        const header=make('div','forecast-summary');header.append(make('strong','',date.replaceAll('-','/')+' · '+label),make('div','forecast-condition',forecastDescription(data.daily.weather_code[index])));result.append(header);
+        const stats=make('dl','forecast-stats');
+        const metric=(label,value)=>{const cell=make('div');cell.append(make('dt','',label),make('dd','',value));stats.append(cell);};
+        metric('最低／最高氣溫',forecastNumber(data.daily.temperature_2m_min[index],'°C')+' ／ '+forecastNumber(data.daily.temperature_2m_max[index],'°C'));
+        metric('最高降水機率',forecastNumber(data.daily.precipitation_probability_max[index],'%'));
+        metric('當日預估降雪',forecastNumber(data.daily.snowfall_sum[index],' cm',1));
+        metric('最大風速／陣風',forecastNumber(data.daily.wind_speed_10m_max[index],' m/s',1)+' ／ '+forecastNumber(data.daily.wind_gusts_10m_max[index],' m/s',1));result.append(stats);
+        const rows=data.hourly.time.map((time,i)=>({time,i})).filter(({time})=>typeof time==='string'&&time.startsWith(date+'T')&&['06:00','09:00','12:00','15:00','18:00','21:00'].includes(time.slice(11,16)));
+        if(rows.length){
+          result.append(make('h4','forecast-hourly-title','分時預報（日本時間）'),make('p','weather-note','左右滑動查看完整資料；小時降雪為該時刻前一小時的預估量。'));
+          const scroller=make('div','forecast-table-scroll');scroller.tabIndex=0;scroller.setAttribute('role','region');scroller.setAttribute('aria-label','可左右捲動的分時天氣預報');
+          const table=make('table','forecast-table'),caption=make('caption','',forecastPoints[state.point].name+' '+date.replaceAll('-','/')+' 分時預報');table.append(caption);
+          const head=make('thead'),tr=make('tr');['時間','天氣','氣溫','體感','降水機率','小時降雪','風速','陣風'].forEach(text=>{const th=make('th','',text);th.scope='col';tr.append(th);});head.append(tr);table.append(head);
+          const body=make('tbody');rows.forEach(({time,i})=>{const row=make('tr');const hour=make('th','',time.slice(11,16));hour.scope='row';row.append(hour);
+            [forecastDescription(data.hourly.weather_code[i]),forecastNumber(data.hourly.temperature_2m[i],'°C'),forecastNumber(data.hourly.apparent_temperature[i],'°C'),forecastNumber(data.hourly.precipitation_probability[i],'%'),forecastNumber(data.hourly.snowfall[i],' cm',1),forecastNumber(data.hourly.wind_speed_10m[i],' m/s',1),forecastNumber(data.hourly.wind_gusts_10m[i],' m/s',1)].forEach(text=>row.append(make('td','',text)));body.append(row);
+          });table.append(body);scroller.append(table);result.append(scroller);
+        }else result.append(make('p','weather-note','此日期的分時資料暫缺。'));
+        result.append(make('p','weather-note forecast-fetched','資料取得：'+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(fetchedAt))+'（日本時間）'));
+      }
+      async function update(force=false){
+        const currentDay=forecastToday();if(currentDay!==today){today=currentDay;if(!forecastInRange(state.date,today))state.date=today;populateForecastDates();}
+        const token=++request,point=forecastPoints[state.point],date=state.date;
+        position.textContent='查詢位置：'+point.name+'（'+point.lat.toFixed(4)+', '+point.lon.toFixed(4)+'）';reference.href=point.source;
+        notice.textContent='顯示 '+today.replaceAll('-','/')+' 起的 7 天天氣預報；時間均為日本時間，可按「更新預報」重新取得資料。';
+        result.replaceChildren();status.textContent='';refresh.disabled=false;result.setAttribute('aria-busy','false');
+        if(!forecastInRange(date,today)){result.append(make('p','weather-empty','此日期不在目前的 7 天預報範圍內，請重新選擇日期。'));return;}
+        status.textContent='正在取得 '+point.name+' 的預報…';refresh.disabled=true;result.setAttribute('aria-busy','true');
+        try{
+          const value=await loadPointForecast(state.point,force);
+          if(token!==request||!card.isConnected)return;
+          renderForecast(value,date);status.textContent='';
+        }catch{
+          if(token!==request||!card.isConnected)return;
+          status.textContent='預報暫時無法載入，請確認網路後按「更新預報」重試；也可查看下方官方預報。';
+        }finally{if(token===request){refresh.disabled=false;result.setAttribute('aria-busy','false');}}
+      }
+      place.onchange=()=>{state.point=place.value;update();};dateSelect.onchange=()=>{state.date=dateSelect.value;update();};
+      refresh.onclick=()=>update(true);
+      update();return card;
     }
     function render(){
       const isTrip=panel==='trip';$('dayStrip').classList.toggle('hidden',!isTrip);document.querySelector('.nav-bottom').classList.toggle('hidden',!isTrip);document.querySelectorAll('#sectionNav button').forEach(b=>b.classList.toggle('active',b.dataset.panel===panel));if(!isTrip){renderExtra();return;}
