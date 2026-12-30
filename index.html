@@ -115,6 +115,13 @@
     .reservation-error{color:#a43c36;font-size:.88rem}
     @media(max-width:420px){.reservation-fields{grid-template-columns:1fr}.reservation-dialog{padding:18px}.reservation-details{grid-template-columns:72px minmax(0,1fr);gap:7px 8px}}
 
+    .weather-card{margin-bottom:24px;border-color:#bddce6}
+    .weather-note{font-size:.82rem;color:var(--muted);margin:10px 0;line-height:1.6}
+    .weather-links{display:grid;gap:9px}
+    .weather-link{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#eff8fa;border:1px solid #c6e0e6;border-radius:13px;text-decoration:none}
+    .weather-link strong{font-size:.9rem;overflow-wrap:anywhere}
+    .weather-link span{font-size:.8rem;color:#315e70;white-space:nowrap}
+    .weather-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
   </style>
 </head>
 <body>
@@ -209,7 +216,7 @@
     function mapcodeCard(dayIndex){const card=make('section','card mapcode-card');card.append(make('div','section-tag','CAR NAVIGATION'),make('h3','','📍 景點 MAPCODE'));mapcodes[dayIndex].forEach(([name,code,url,note])=>{const row=make('div','code-row');row.append(make('strong','',name));const line=make('div','code-line');if(code){line.append(make('code','',code));const b=make('button','mini-button','複製');b.type='button';b.onclick=async()=>{try{await navigator.clipboard.writeText(code);b.textContent='已複製 ✓';setTimeout(()=>b.textContent='複製',1800)}catch{b.textContent='請手動複製'}};line.append(b);}else line.append(make('span','pending','尚未核對代碼'));if(url){const a=make('a','source','代碼來源 ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';line.append(a);}const map=make('a','source','景點地圖 ↗');map.href=maps(name+' 北海道','search');map.target='_blank';map.rel='noopener noreferrer';line.append(map);row.append(line);if(note)row.append(make('div','detail',note));card.append(row);});const tip=make('p','detail','代碼來源與景點地圖可分別開啟比對；景點地圖是名稱搜尋，並非 MAPCODE 解碼。車機輸入後仍請核對位置、停車入口與當日道路狀況。');tip.style.marginBottom='0';card.append(tip);return card;}
     function renderExtra(){const root=$('content');root.replaceChildren();if(panel==='wish'){root.append(providerPicker());root.lastChild.style.margin='0 0 16px';const head=make('div','panel-head');head.append(make('h2','','✨ 有空再去'),make('p','','依當天體力與路況挑選，不影響已預約的行程。'));addArt(head,'assets/birds.png','panel-art birds-art');root.append(head);const card=make('section','card');wish.forEach(([name,kind,query])=>{const row=make('div','wish-row');row.append(make('span','wish-icon',kind==='購物'?'🛍️':kind==='拉麵'?'🍜':'🍰'));const body=make('div','wish-body');body.append(make('strong','',name),make('small','',kind));row.append(body);const a=make('a','mini-button','地圖 ↗');a.href=maps(query,'search');a.target='_blank';a.rel='noopener noreferrer';row.append(a);card.append(row);});root.append(card);}
       if(panel==='packing'){const head=make('div','panel-head');head.append(make('h2','','🧳 出發前行李清單'),make('p','','勾選紀錄會保存在這台裝置的瀏覽器。'));addArt(head,'assets/fox.png','panel-art');root.append(head);const cards=[];packing.forEach(([title,items],groupIndex)=>{const card=make('section','card check-section');card.append(make('h3','',['🪪 ','🧤 ','🔌 ','🚙 '][groupIndex]+title));items.forEach((item,itemIndex)=>{const key=`hokkaido-pack-${groupIndex}-${itemIndex}`;const label=make('label','check-row');const box=make('input');box.type='checkbox';box.checked=read(key,'0')==='1';if(box.checked)label.classList.add('done');box.onchange=()=>{save(key,box.checked?'1':'0');label.classList.toggle('done',box.checked);update();};label.append(box,make('span','',item));card.append(label);});cards.push(card);});const summary=make('section','card');const count=make('strong','','');summary.append(count);const bar=make('div','progress');const fill=make('i');bar.append(fill);summary.append(bar);root.append(summary);cards.forEach(c=>root.append(c));function update(){const boxes=root.querySelectorAll('.check-row input');const checked=[...boxes].filter(x=>x.checked).length;count.textContent=`已準備 ${checked} / ${boxes.length} 項`;fill.style.width=`${boxes.length?checked/boxes.length*100:0}%`;}update();}
-      if(panel==='roads'){const head=make('div','panel-head');head.append(make('h2','','🚗 北海道路況'),make('p','','出發前查看封路、管制與主要道路影像。'));addArt(head,'assets/snowman.png','panel-art snowman-art');root.append(head);const card=make('section','card');const links=[['北海道即時影像','查看北海道各地即時影像','https://hokkaidolive.pages.dev/'],['國道與道道：道路情報提供系統','查看通行止め、管制路段與道路攝影機','https://www.road-info-prvs.mlit.go.jp/roadinfo/'],['高速公路即時路況：Drive Traffic（繁體中文）','查看高速公路即時壅塞、禁止通行與施工管制，可選擇札幌地區','https://tw-www.drivetraffic.jp/map.html'],['高速與一般道路：JARTIC','查看高速出入口封閉、事故及交通規制','https://www.jartic.or.jp/map/?p=A01'],['北の道ナビ','北海道道路資訊整合入口','https://northern-road.ceri.go.jp/navi/']];links.forEach(([title,detail,url])=>{const a=make('a','road-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.append(make('strong','',title+' ↗'),make('span','',detail));card.append(a);});card.append(make('div','road-alert','⚠️ 即時影像可輔助觀察天氣與路面；封路資訊仍請以道路管理單位公告及現場管制為準。出發前與途中休息時重新查看。'));root.append(card);}
+      if(panel==='roads'){const head=make('div','panel-head');head.append(make('h2','','🚗 北海道路況'),make('p','','出發前查看封路、管制與主要道路影像。'));addArt(head,'assets/snowman.png','panel-art snowman-art');root.append(head);const card=make('section','card');const links=[['北海道即時影像','查看北海道各地即時影像','https://hokkaidolive.pages.dev/'],['國道與道道：道路情報提供系統','查看通行止め、管制路段與道路攝影機','https://www.road-info-prvs.mlit.go.jp/roadinfo/'],['北海道高速公路即時路況：Drive Traffic（日文直達）','直接開啟北海道地區的高速公路即時路況，不必重新選擇地區','https://www.drivetraffic.jp/map.html?t=r&area=01'],['Drive Traffic（繁體中文備用）','繁體中文介面；進入後請點選 Sapporo 切換至北海道','https://tw-www.drivetraffic.jp/map.html'],['高速與一般道路：JARTIC','查看高速出入口封閉、事故及交通規制','https://www.jartic.or.jp/map/?p=A01'],['北の道ナビ','北海道道路資訊整合入口','https://northern-road.ceri.go.jp/navi/']];links.forEach(([title,detail,url])=>{const a=make('a','road-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.append(make('strong','',title+' ↗'),make('span','',detail));card.append(a);});card.append(make('div','road-alert','⚠️ 即時影像可輔助觀察天氣與路面；封路資訊仍請以道路管理單位公告及現場管制為準。出發前與途中休息時重新查看。'));root.append(card);}
     }
 
 
@@ -301,6 +308,40 @@
       dialog.showModal();
     }
 
+    const weatherRegions={
+      hakodate:['函館／渡島・檜山','017000'],
+      iburi:['洞爺湖・伊達／膽振・日高','015000'],
+      sapporo:['札幌・小樽・千歲／石狩・空知・後志','016000'],
+      kushiro:['阿寒湖／釧路・根室','014100'],
+      abashiri:['網走・宇登呂・溫根湯／網走・北見・紋別','013000'],
+      tokachi:['道東道沿線／十勝','014030'],
+      kamikawa:['旭川方面／上川・留萌','012000']
+    };
+    const dayWeatherRegions=[
+      ['hakodate'],['hakodate','iburi','sapporo'],['sapporo','tokachi','kushiro'],
+      ['kushiro','abashiri'],['abashiri'],['abashiri','kamikawa','sapporo'],
+      ['sapporo'],['sapporo'],['sapporo']
+    ];
+    function weatherCard(dayIndex){
+      const card=make('section','card weather-card');card.setAttribute('aria-label','沿途天氣預報');
+      card.append(make('div','section-tag','WEATHER'),make('h3','','🌨️ 沿途天氣預報'));
+      card.append(make('p','weather-note','日本氣象廳官方預報（日文），可查看各地三小時天氣、氣溫及風向風速。'));
+      const links=make('div','weather-links');
+      dayWeatherRegions[dayIndex].forEach(key=>{
+        const [name,code]=weatherRegions[key];const link=make('a','weather-link');
+        link.href='https://www.jma.go.jp/bosai/wdist/timeseries.html#area_type=offices&area_code='+code;
+        link.target='_blank';link.rel='noopener noreferrer';
+        link.append(make('strong','',name),make('span','','查看最新預報 ↗'));links.append(link);
+      });
+      card.append(links);
+      const tools=make('div','weather-tools');
+      [
+        ['北海道降雪・積雪圖 ↗','https://www.jma.go.jp/bosai/snow/#zoom:7/lat:43.436966/lon:143.695679/colordepth:deep/elements:snowd'],
+        ['北海道警報・注意報 ↗','https://www.jma.go.jp/bosai/map.html#7/43.477/143.498/&elem=all&contents=warning']
+      ].forEach(([label,url])=>{const a=make('a','action',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';tools.append(a);});
+      card.append(tools,make('p','weather-note','預報日期以氣象廳頁面為準。行程日期尚未進入預報範圍時，請於出發前再查；天氣預報不代表道路開放或活動照常舉行。'));
+      return card;
+    }
     function render(){
       const isTrip=panel==='trip';$('dayStrip').classList.toggle('hidden',!isTrip);document.querySelector('.nav-bottom').classList.toggle('hidden',!isTrip);document.querySelectorAll('#sectionNav button').forEach(b=>b.classList.toggle('active',b.dataset.panel===panel));if(!isTrip){renderExtra();return;}
       const d=trip[selected]; const strip=$('dayStrip'); strip.replaceChildren();
@@ -308,7 +349,7 @@
       const root=$('content');root.replaceChildren();
       const intro=make('section','intro');const top=make('div','intro-top');const name=make('div');name.append(make('div','day-number',`DAY ${selected+1} / 9`),make('h2','',d.title),make('p','',d.route));top.append(name,make('div','date-badge',`${d.date}（${d.weekday}）`));intro.append(top);
       const buttons=make('div','buttons');if(d.stay!=='—'){const a=make('a','action primary','⌖ 飯店導航');a.href=maps(d.stay);a.target='_blank';a.rel='noopener noreferrer';buttons.append(a);}const copy=make('button','action','複製今日行程');copy.type='button';copy.onclick=async()=>{const lines=[`2027 北海道 ${d.date}（${d.weekday}）${d.title}`,...d.events.map(e=>`${e[0]} ${e[1]}`),`住宿：${d.stay}`,...d.meals.map(m=>`${m[0]}：${m[1]}`),`備案：${d.backup}`];try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已複製 ✓';setTimeout(()=>copy.textContent='複製今日行程',2000)}catch{copy.textContent='無法複製';}};buttons.append(copy);intro.append(buttons,providerPicker());root.append(intro);const scene=make('div','day-scene');scene.append(make('span','scene-icon',dayScenes[selected][0]));const caption=make('div','scene-copy');caption.append(make('strong','',dayScenes[selected][1]),make('small','',dayScenes[selected][2]));scene.append(caption);const sceneImage=selected===1?'assets/lake-toya.png':selected===3||selected===4?'assets/snowman.png':selected===0||selected===6?'assets/birds.png':'assets/fox.png';addArt(scene,sceneImage,selected===1?'scene-art scene-photo':'scene-art');root.append(scene);
-      root.append(reservationSection(d));
+      root.append(weatherCard(selected),reservationSection(d));
       const grid=make('div','grid');const schedule=make('section','card timeline-card');schedule.append(make('div','section-tag','TODAY'),make('h3','','❄️ 今日時間軸'));const summary=make('div','trip-progress');
       const count=make('strong');count.setAttribute('role','status');count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
       const bar=make('div','progress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','今日行程完成進度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',String(d.events.length));
