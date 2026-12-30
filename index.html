@@ -77,6 +77,18 @@
     .panel-head .floating-flake{left:auto;right:123px;bottom:-11px;width:60px;height:60px;opacity:.35}
     .day-scene .scene-icon,.day-scene .scene-copy{z-index:2}
     @media(max-width:550px){.hero-content:before{width:37px;height:37px;right:9px;top:6px}.floating-flake{width:52px;height:52px}.panel-head .floating-flake{right:94px;width:45px;height:45px}}
+
+    /* 個人行程完成紀錄 */
+    .event-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;width:fit-content;max-width:100%}
+    .event-check input{flex:0 0 auto;width:23px;height:23px;margin:0;accent-color:#397d8d;cursor:pointer}
+    .event-check input:focus-visible{outline:3px solid #e69a5d;outline-offset:4px}
+    .timeline li.done .place{color:#637989;text-decoration:line-through}
+    .timeline li.done .detail{color:#74858e}
+    .timeline li.done:before{background:#397d8d}
+    .trip-progress{margin-bottom:18px;padding:12px 14px;background:#eff8f7;border:1px solid #c6e0e6;border-radius:14px}
+    .trip-progress strong{display:block;font-size:.92rem;color:#315e70}
+    .trip-progress small{display:block;color:var(--muted);font-size:.76rem}
+    .trip-progress .progress{margin-top:8px}
   </style>
 </head>
 <body>
@@ -148,6 +160,18 @@
     const make = (tag, cls, value) => { const el=document.createElement(tag); if(cls) el.className=cls; if(value!==undefined) el.textContent=value; return el; };
     const read = (key,fallback) => {try{return localStorage.getItem(key)||fallback}catch{return fallback}};
     const save = (key,value) => {try{localStorage.setItem(key,value)}catch{}};
+
+    // 使用日期與行程內容作為識別，不受時間或排序調整影響。
+    const eventKey = (day,event) => 'hokkaido-trip-2027-event-v1:'+JSON.stringify([day.date,event[1],event[2]||'']);
+    const completedEvents = new Set(trip.flatMap(day=>day.events.filter(event=>read(eventKey(day,event),'0')==='1').map(event=>eventKey(day,event))));
+    let tripStorageAvailable = true;
+    function setEventCompleted(day,event,checked){
+      const key=eventKey(day,event);
+      if(checked) completedEvents.add(key); else completedEvents.delete(key);
+      try{localStorage.setItem(key,checked?'1':'0');tripStorageAvailable=true;}
+      catch{tripStorageAvailable=false;}
+    }
+
     let provider = read('hokkaido-map-provider','google');
     let panel = 'trip';
     const maps = (query,action='directions') => provider==='apple'?(action==='search'?'https://maps.apple.com/search?query=':'https://maps.apple.com/directions?mode=driving&destination=')+encodeURIComponent(query):(action==='search'?'https://www.google.com/maps/search/?api=1&query=':'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=')+encodeURIComponent(query);
@@ -169,7 +193,24 @@
       const root=$('content');root.replaceChildren();
       const intro=make('section','intro');const top=make('div','intro-top');const name=make('div');name.append(make('div','day-number',`DAY ${selected+1} / 9`),make('h2','',d.title),make('p','',d.route));top.append(name,make('div','date-badge',`${d.date}（${d.weekday}）`));intro.append(top);
       const buttons=make('div','buttons');if(d.stay!=='—'){const a=make('a','action primary','⌖ 飯店導航');a.href=maps(d.stay);a.target='_blank';a.rel='noopener noreferrer';buttons.append(a);}const copy=make('button','action','複製今日行程');copy.type='button';copy.onclick=async()=>{const lines=[`2027 北海道 ${d.date}（${d.weekday}）${d.title}`,...d.events.map(e=>`${e[0]} ${e[1]}`),`住宿：${d.stay}`,...d.meals.map(m=>`${m[0]}：${m[1]}`),`備案：${d.backup}`];try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已複製 ✓';setTimeout(()=>copy.textContent='複製今日行程',2000)}catch{copy.textContent='無法複製';}};buttons.append(copy);intro.append(buttons,providerPicker());root.append(intro);const scene=make('div','day-scene');scene.append(make('span','scene-icon',dayScenes[selected][0]));const caption=make('div','scene-copy');caption.append(make('strong','',dayScenes[selected][1]),make('small','',dayScenes[selected][2]));scene.append(caption);const sceneImage=selected===1?'assets/lake-toya.png':selected===3||selected===4?'assets/snowman.png':selected===0||selected===6?'assets/birds.png':'assets/fox.png';addArt(scene,sceneImage,selected===1?'scene-art scene-photo':'scene-art');root.append(scene);
-      const grid=make('div','grid');const schedule=make('section','card timeline-card');schedule.append(make('div','section-tag','TODAY'),make('h3','','❄️ 今日時間軸'));const ul=make('ol','list timeline');d.events.forEach(e=>{const li=make('li');li.append(make('span','time',e[0]),make('span','place',e[1]));if(e[3])li.append(make('span','detail',e[3]));if(e[2]){const a=make('a','map','地圖導航 ↗');a.href=maps(e[2]);a.target='_blank';a.rel='noopener noreferrer';li.append(a);}ul.append(li);});schedule.append(ul);grid.append(schedule);
+      const grid=make('div','grid');const schedule=make('section','card timeline-card');schedule.append(make('div','section-tag','TODAY'),make('h3','','❄️ 今日時間軸'));const summary=make('div','trip-progress');
+      const count=make('strong');count.setAttribute('role','status');count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
+      const bar=make('div','progress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','今日行程完成進度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',String(d.events.length));
+      const fill=make('i');bar.append(fill);
+      const hint=make('small');summary.append(count,bar,hint);schedule.append(summary);
+      function updateTripProgress(){
+        const checked=d.events.filter(event=>completedEvents.has(eventKey(d,event))).length;
+        count.textContent=`今日已完成 ${checked} / ${d.events.length} 項`;
+        bar.setAttribute('aria-valuenow',String(checked));fill.style.width=`${d.events.length?checked/d.events.length*100:0}%`;
+        hint.textContent=tripStorageAvailable?'勾選自動儲存在此瀏覽器，可隨時取消。':'此瀏覽器目前無法儲存，勾選僅在本次開啟期間保留。';
+      }
+      const ul=make('ol','list timeline');d.events.forEach(e=>{
+        const li=make('li');const label=make('label','event-check');const box=make('input');box.type='checkbox';box.checked=completedEvents.has(eventKey(d,e));
+        li.classList.toggle('done',box.checked);box.setAttribute('aria-label',`${e[0]} ${e[1]}：完成`);
+        box.onchange=()=>{setEventCompleted(d,e,box.checked);li.classList.toggle('done',box.checked);updateTripProgress();};
+        label.append(box,make('span','place',e[1]));li.append(make('span','time',e[0]),label);
+        if(e[3])li.append(make('span','detail',e[3]));if(e[2]){const a=make('a','map','地圖導航 ↗');a.href=maps(e[2]);a.target='_blank';a.rel='noopener noreferrer';li.append(a);}ul.append(li);
+      });schedule.append(ul);updateTripProgress();grid.append(schedule);
       const stay=make('section','card');stay.append(make('div','section-tag','STAY'),make('h3','','🏠 今晚住宿'),make('div','stay-name',d.stay));if(d.stay!=='—'){const a=make('a','action','開啟地圖 ↗');a.href=maps(d.stay);a.target='_blank';a.rel='noopener noreferrer';a.style.marginTop='13px';stay.append(a);}grid.append(stay);
       const meals=make('section','card');meals.append(make('div','section-tag','FOOD'),make('h3','','🍜 用餐安排'));d.meals.forEach(m=>{const row=make('div','meal');row.append(make('span','meal-label',m[0]),make('strong','',m[1]));if(m[2]){const a=make('a','','地圖 ↗');a.href=maps(m[2]);a.target='_blank';a.rel='noopener noreferrer';row.append(a);}meals.append(row);});grid.append(meals);root.append(grid);
       const notice=make('section','notice');notice.append(make('h3','','路況與備案'),make('p','',d.backup));if(d.links){const links=make('div','note-links');d.links.forEach(([label,url])=>{const a=make('a','',`${label} ↗`);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);});notice.append(links);}root.append(notice,mapcodeCard(selected));
