@@ -89,6 +89,31 @@
     .trip-progress strong{display:block;font-size:.92rem;color:#315e70}
     .trip-progress small{display:block;color:var(--muted);font-size:.76rem}
     .trip-progress .progress{margin-top:8px}
+
+    /* 每日預約：資料僅存於目前瀏覽器 */
+    .reservations{margin-bottom:24px;border-color:#d8cde3}
+    .reservation-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .reservation-heading h3{margin:0}.reservation-help,.reservation-empty{font-size:.83rem;color:var(--muted);margin:10px 0}
+    .reservation-message:empty,.reservation-error:empty{display:none}
+    .reservation-message{font-size:.85rem;color:#315e70;overflow-wrap:anywhere}
+    .reservation-item{margin-top:14px;padding:16px;background:#fff;border:1px solid #d9e5ea;border-radius:16px;min-width:0}
+    .reservation-item h4{font-size:1.02rem;margin:0 0 12px;overflow-wrap:anywhere}
+    .reservation-details{display:grid;grid-template-columns:80px minmax(0,1fr);gap:7px 12px;margin:0;font-size:.88rem}
+    .reservation-details dt{color:var(--muted)}.reservation-details dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+    .reservation-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+    .reservation-delete{color:#a54e50}
+    .reservation-dialog{width:min(600px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto;border:2px solid #b6dce3;border-radius:22px;padding:22px;background:#fffdf9;color:var(--ink);box-shadow:0 20px 60px #17324640}
+    .reservation-dialog::backdrop{background:#17324680}
+    .reservation-form h2{font-size:1.35rem;margin:0}
+    .reservation-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+    .reservation-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:.88rem;font-weight:700}
+    .reservation-field-wide{grid-column:1/-1}
+    .reservation-field input,.reservation-field select,.reservation-field textarea{font:inherit;font-size:16px;font-weight:400;width:100%;min-width:0;min-height:44px;padding:10px;border:1px solid #b9d0dc;border-radius:10px;background:#fff;color:var(--ink)}
+    .reservation-field textarea{resize:vertical}
+    .reservation-field :focus-visible{outline:3px solid #e69a5d;outline-offset:2px}
+    .reservation-error{color:#a43c36;font-size:.88rem}
+    @media(max-width:420px){.reservation-fields{grid-template-columns:1fr}.reservation-dialog{padding:18px}.reservation-details{grid-template-columns:72px minmax(0,1fr);gap:7px 8px}}
+
   </style>
 </head>
 <body>
@@ -186,6 +211,95 @@
       if(panel==='roads'){const head=make('div','panel-head');head.append(make('h2','','🚗 北海道路況'),make('p','','出發前查看封路、管制與主要道路影像。'));addArt(head,'assets/snowman.png','panel-art snowman-art');root.append(head);const card=make('section','card');const links=[['北海道即時影像','查看北海道各地即時影像','https://hokkaidolive.pages.dev/'],['國道與道道：道路情報提供系統','查看通行止め、管制路段與道路攝影機','https://www.road-info-prvs.mlit.go.jp/roadinfo/'],['高速與一般道路：JARTIC','查看高速出入口封閉、事故及交通規制','https://www.jartic.or.jp/map/?p=A01'],['北の道ナビ','北海道道路資訊整合入口','https://northern-road.ceri.go.jp/navi/']];links.forEach(([title,detail,url])=>{const a=make('a','road-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.append(make('strong','',title+' ↗'),make('span','',detail));card.append(a);});card.append(make('div','road-alert','⚠️ 即時影像可輔助觀察天氣與路面；封路資訊仍請以道路管理單位公告及現場管制為準。出發前與途中休息時重新查看。'));root.append(card);}
     }
 
+
+    const reservationStorageKey='hokkaido-trip-2027-reservations-v1';
+    const reservationFields=['title','time','checkIn','people','location','code','phone','notes'];
+    let reservationReadWarning='';
+    function loadReservations(){
+      try{
+        const raw=localStorage.getItem(reservationStorageKey);if(!raw)return [];
+        const data=JSON.parse(raw);
+        if(data.version!==1||!Array.isArray(data.items))throw new Error('format');
+        const ids=new Set();
+        return data.items.filter(item=>item&&typeof item.id==='string'&&!ids.has(item.id)&&ids.add(item.id)&&trip.some(day=>day.date===item.date)&&typeof item.title==='string'&&item.title.trim()).map(item=>{
+          const clean={id:item.id,date:item.date};reservationFields.forEach(key=>clean[key]=typeof item[key]==='string'?item[key]:'');return clean;
+        });
+      }catch{reservationReadWarning='目前無法讀取原有預約資料。若有重要紀錄，請先確認瀏覽器儲存設定，再重新整理。';return [];}
+    }
+    let reservations=loadReservations();
+    function persistReservations(next){
+      try{localStorage.setItem(reservationStorageKey,JSON.stringify({version:1,items:next}));reservations=next;reservationReadWarning='';return true;}
+      catch{return false;}
+    }
+    function reservationSection(day){
+      const section=make('section','card reservations');section.setAttribute('aria-label',day.date+' 預約資訊');
+      const heading=make('div','reservation-heading');const title=make('h3','','🎟️ 今日預約');
+      const add=make('button','action','＋ 新增預約');add.type='button';heading.append(title,add);
+      const help=make('p','reservation-help','只儲存在目前瀏覽器，不會與其他人同步；清除網站資料會刪除紀錄。');
+      const message=make('p','reservation-message');message.setAttribute('role','status');message.setAttribute('aria-live','polite');
+      const list=make('div','reservation-list');section.append(heading,help,message,list);
+      function announce(text){message.textContent=text;}
+      function paint(){
+        list.replaceChildren();
+        const items=reservations.filter(item=>item.date===day.date).slice().sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+        if(!items.length)list.append(make('p','reservation-empty','今天尚未新增預約。可加入活動、餐廳或住宿資訊。'));
+        items.forEach(item=>{
+          const card=make('article','reservation-item');card.append(make('h4','',item.title));
+          const details=make('dl','reservation-details');
+          const detail=(label,value)=>{if(value)details.append(make('dt','',label),make('dd','',value));};
+          detail('日期','2027/'+item.date);detail('預約時間',item.time);detail('報到時間',item.checkIn);detail('人數',item.people?item.people+' 人':'');detail('集合地點',item.location);detail('預約編號',item.code);detail('聯絡電話',item.phone);detail('備註',item.notes);card.append(details);
+          const actions=make('div','reservation-actions');
+          if(item.location){const map=make('a','action','⌖ 集合地點導航');map.href=maps(item.location);map.target='_blank';map.rel='noopener noreferrer';actions.append(map);}
+          const phone=item.phone.replace(/[^+0-9]/g,'');
+          if(/^\+?\d{3,20}$/.test(phone)){const call=make('a','action','撥打電話');call.href='tel:'+phone;actions.append(call);}
+          const edit=make('button','action','編輯');edit.type='button';edit.setAttribute('aria-label','編輯 '+item.title);edit.onclick=()=>openReservationEditor(item,day,edit,saved);
+          const remove=make('button','action reservation-delete','刪除');remove.type='button';remove.setAttribute('aria-label','刪除 '+item.title);
+          remove.onclick=()=>{if(!window.confirm('確定刪除「'+item.title+'」的預約紀錄？'))return;if(!persistReservations(reservations.filter(entry=>entry.id!==item.id))){announce('無法儲存刪除結果，原有預約已保留。請檢查瀏覽器儲存設定後再試。');return;}paint();announce('已刪除預約。');add.focus({preventScroll:true});};
+          actions.append(edit,remove);card.append(actions);list.append(card);
+        });
+      }
+      function saved(date){paint();announce('已儲存至 '+date+' 的預約資訊。');add.focus({preventScroll:true});}
+      add.onclick=()=>openReservationEditor(null,day,add,saved);
+      paint();if(reservationReadWarning)announce(reservationReadWarning);return section;
+    }
+    function openReservationEditor(item,day,trigger,onSaved){
+      const dialog=make('dialog','reservation-dialog');dialog.setAttribute('aria-labelledby','reservation-editor-title');
+      const form=make('form','reservation-form');form.autocomplete='off';
+      const title=make('h2','',item?'編輯預約':'新增預約');title.id='reservation-editor-title';form.append(title,make('p','reservation-help','填入已確認的預約資訊，僅名稱與日期必填。'));
+      const fields=make('div','reservation-fields');const controls={};
+      function field(key,label,type,limit){
+        const wrapper=make('label','reservation-field');wrapper.append(make('span','',label));
+        const input=make(type==='textarea'?'textarea':type==='select'?'select':'input');input.name=key;
+        if(type==='select')trip.forEach(d=>{const option=make('option','','2027/'+d.date+'（'+d.weekday+'）');option.value=d.date;input.append(option);});
+        else if(type!=='textarea')input.type=type;
+        if(limit)input.maxLength=limit;
+        input.value=item?.[key]||(key==='date'?day.date:'');
+        if(key==='title'||key==='date')input.required=true;
+        if(key==='title'){input.autofocus=true;input.placeholder='例如：Aurora 破冰船';}
+        if(key==='people'){input.min='1';input.max='999';input.step='1';input.inputMode='numeric';}
+        if(key==='location')input.placeholder='填寫地址或集合地點名稱';
+        if(key==='phone')input.placeholder='例如：+81 152 00 0000';
+        if(key==='notes'){input.rows=4;wrapper.classList.add('reservation-field-wide');}
+        controls[key]=input;wrapper.append(input);fields.append(wrapper);
+      }
+      field('title','預約名稱 *','text',120);field('date','預約日期 *','select');field('time','預約時間','time');field('checkIn','報到時間','time');field('people','人數','number');field('code','預約編號','text',160);field('location','地址／集合地點','text',500);field('phone','聯絡電話','tel',80);field('notes','備註／取消規定','textarea',4000);
+      const error=make('p','reservation-error');error.setAttribute('role','alert');
+      const actions=make('div','reservation-actions');const submit=make('button','action primary','儲存預約');submit.type='submit';
+      const cancel=make('button','action','取消');cancel.type='button';cancel.onclick=()=>dialog.close();
+      actions.append(submit,cancel);form.append(fields,error,actions);dialog.append(form);document.body.append(dialog);
+      dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+      controls.title.addEventListener('input',()=>controls.title.setCustomValidity(''));
+      form.onsubmit=event=>{
+        event.preventDefault();controls.title.setCustomValidity(controls.title.value.trim()?'':'請填寫預約名稱。');if(!form.reportValidity())return;
+        const entry={id:item?.id||crypto.randomUUID(),date:controls.date.value};
+        reservationFields.forEach(key=>entry[key]=controls[key].value.trim());
+        const next=item?reservations.map(old=>old.id===item.id?entry:old):[...reservations,entry];
+        if(!persistReservations(next)){error.textContent='無法儲存預約，輸入內容仍保留在此。請檢查瀏覽器儲存空間或隱私設定後重試。';return;}
+        dialog.close();onSaved(entry.date);
+      };
+      dialog.showModal();
+    }
+
     function render(){
       const isTrip=panel==='trip';$('dayStrip').classList.toggle('hidden',!isTrip);document.querySelector('.nav-bottom').classList.toggle('hidden',!isTrip);document.querySelectorAll('#sectionNav button').forEach(b=>b.classList.toggle('active',b.dataset.panel===panel));if(!isTrip){renderExtra();return;}
       const d=trip[selected]; const strip=$('dayStrip'); strip.replaceChildren();
@@ -193,6 +307,7 @@
       const root=$('content');root.replaceChildren();
       const intro=make('section','intro');const top=make('div','intro-top');const name=make('div');name.append(make('div','day-number',`DAY ${selected+1} / 9`),make('h2','',d.title),make('p','',d.route));top.append(name,make('div','date-badge',`${d.date}（${d.weekday}）`));intro.append(top);
       const buttons=make('div','buttons');if(d.stay!=='—'){const a=make('a','action primary','⌖ 飯店導航');a.href=maps(d.stay);a.target='_blank';a.rel='noopener noreferrer';buttons.append(a);}const copy=make('button','action','複製今日行程');copy.type='button';copy.onclick=async()=>{const lines=[`2027 北海道 ${d.date}（${d.weekday}）${d.title}`,...d.events.map(e=>`${e[0]} ${e[1]}`),`住宿：${d.stay}`,...d.meals.map(m=>`${m[0]}：${m[1]}`),`備案：${d.backup}`];try{await navigator.clipboard.writeText(lines.join('\n'));copy.textContent='已複製 ✓';setTimeout(()=>copy.textContent='複製今日行程',2000)}catch{copy.textContent='無法複製';}};buttons.append(copy);intro.append(buttons,providerPicker());root.append(intro);const scene=make('div','day-scene');scene.append(make('span','scene-icon',dayScenes[selected][0]));const caption=make('div','scene-copy');caption.append(make('strong','',dayScenes[selected][1]),make('small','',dayScenes[selected][2]));scene.append(caption);const sceneImage=selected===1?'assets/lake-toya.png':selected===3||selected===4?'assets/snowman.png':selected===0||selected===6?'assets/birds.png':'assets/fox.png';addArt(scene,sceneImage,selected===1?'scene-art scene-photo':'scene-art');root.append(scene);
+      root.append(reservationSection(d));
       const grid=make('div','grid');const schedule=make('section','card timeline-card');schedule.append(make('div','section-tag','TODAY'),make('h3','','❄️ 今日時間軸'));const summary=make('div','trip-progress');
       const count=make('strong');count.setAttribute('role','status');count.setAttribute('aria-live','polite');count.setAttribute('aria-atomic','true');
       const bar=make('div','progress');bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','今日行程完成進度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',String(d.events.length));
@@ -223,3 +338,4 @@
   </script>
 </body>
 </html>
+
