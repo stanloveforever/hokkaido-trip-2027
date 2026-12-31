@@ -135,6 +135,13 @@
     .forecast-result{margin-top:15px;min-width:0}.weather-empty{font-size:.9rem;padding:13px;background:#eff8fa;border-radius:12px}
     .forecast-summary{padding:15px;background:#eff8fa;border:1px solid #c6e0e6;border-radius:14px}
     .forecast-summary>strong{display:block;font-size:.85rem}.forecast-condition{font-size:1.4rem;font-weight:800;margin-top:6px}
+    .jma-panel{margin:14px 0;padding:16px;border:1px solid #dfc582;border-radius:14px;background:#fff9e9;overflow-wrap:anywhere;color:#453a22}
+    .jma-panel h4{margin:0 0 8px;font-size:1rem}.jma-panel p{line-height:1.65}.jma-panel.has-alert{border-left:5px solid #b54b31}
+    .jma-current{margin:12px 0}.jma-current ul{padding-left:22px}.jma-current li{margin:6px 0}.jma-unknown{font-weight:700;color:#79520b}
+    .jma-risk-list{list-style:none;padding:0;display:grid;gap:8px;max-height:360px;overflow:auto}.jma-risk{padding:10px;border:1px solid #dfc582;border-radius:8px;background:#fff}
+    .jma-risk strong,.jma-risk span,.jma-risk small{display:block}.jma-risk span{font-size:.82rem;margin:5px 0}.jma-risk small{font-size:.74rem;color:#665c49}
+    .jma-risk.risk-high{border-left:5px solid #ae3d3d}.jma-risk.risk-mid{border-left:5px solid #b48724}.jma-risk.is-selected{outline:2px solid #986d25;outline-offset:-2px}
+    .forecast-wind-banner{margin-top:12px;padding:14px;background:#edf4fa;border:1px solid #b9cede;border-radius:12px}.forecast-wind-banner p{font-size:1.05rem;font-weight:750;margin:6px 0}.forecast-wind-banner span{font-size:.8rem;line-height:1.6}
     .forecast-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
     .forecast-stats>div{min-width:0;background:#fff;border:1px solid #d9e5ea;border-radius:12px;padding:12px}
     .forecast-stats>div:last-child:nth-child(odd){grid-column:1/-1}
@@ -428,6 +435,74 @@
       forecastPending.set(id,pending);
       try{return await pending;}finally{forecastPending.delete(id);}
     }
+    // JMA's current (May 2026 onward) feeds; legacy /data/warning feeds are retired.
+    const jmaPlaces={hakodate:['017000','017010','0120200','函館市'],goryokaku:['017000','017010','0120200','函館市'],yukura:['017000','017010','0120200','函館市'],toya:['015000','015010','0158400','洞爺湖町'],date:['015000','015010','0123301','伊達市伊達'],sapporo:['016000','016010','0110000','札幌市'],jingu:['016000','016010','0110000','札幌市'],buddha:['016000','016010','0110000','札幌市'],akan:['014100','014020','0120602','釧路市阿寒'],bihoro:['013000','013010','0154300','美幌町'],abashiri:['013000','013010','0121100','網走市'],kangoku:['013000','013010','0121100','網走市'],utoro:['013000','013010','0154500','斜里町'],fox:['013000','013020','0120801','北見市北見'],shio:['013000','013020','0120801','北見市北見'],otaru:['016000','016030','0120300','小樽市'],mitsui:['016000','016010','0123400','北広島市'],chitose:['016000','016010','0122400','千歳市']};
+    const jmaAreaNames={'017010':'渡島地方','017000':'渡島・檜山地方','015010':'胆振地方','015000':'胆振・日高地方','016010':'石狩地方','016030':'後志地方','016000':'石狩・空知・後志地方','014020':'釧路地方','014100':'釧路・根室地方','014000':'釧路・根室・十勝地方','013010':'網走地方','013020':'北見地方','013000':'網走・北見・紋別地方'};
+    const jmaWarningNames={'33':'レベル５ 大雨特別警報','43':'レベル４ 大雨危険警報','03':'レベル３ 大雨警報','10':'レベル２ 大雨注意報','39':'レベル５ 土砂災害特別警報','49':'レベル４ 土砂災害危険警報','09':'レベル３ 土砂災害警報','29':'レベル２ 土砂災害注意報','38':'レベル５ 高潮特別警報','48':'レベル４ 高潮危険警報','08':'レベル３ 高潮警報','19':'レベル２ 高潮注意報','35':'暴風特別警報','05':'暴風警報','15':'強風注意報','32':'暴風雪特別警報','02':'暴風雪警報','13':'風雪注意報','36':'大雪特別警報','06':'大雪警報','12':'大雪注意報','37':'波浪特別警報','07':'波浪警報','16':'波浪注意報','14':'雷注意報','17':'融雪注意報','20':'濃霧注意報','21':'乾燥注意報','22':'なだれ（雪崩）注意報','23':'低温注意報','24':'霜注意報','25':'着氷注意報','26':'着雪注意報'};
+    const jmaCache=new Map(),jmaPending=new Map();
+    function jmaTime(value){return new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));}
+    function jmaRecent(value,hours=24){const age=Date.now()-Date.parse(value);return Number.isFinite(age)&&age>=-3600000&&age<hours*3600000;}
+    async function jmaJson(path){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+      try{const r=await fetch('https://www.jma.go.jp/bosai/'+path,{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('JMA unavailable');return await r.json();}finally{clearTimeout(timer);}
+    }
+    async function loadJma(office,force){
+      const cached=jmaCache.get(office);if(!force&&cached&&Date.now()-cached.fetchedAt<300000)return cached;
+      if(jmaPending.has(office))return jmaPending.get(office);
+      const pending=(async()=>{
+        const [warning,probability]=await Promise.allSettled([
+          Promise.all([jmaJson('warning/data/r8/'+office+'.json'),jmaJson('warning_timeline/data/'+office+'.json')]).then(([data,timeline])=>{
+            if(!Array.isArray(data)||!jmaRecent(timeline.reportDatetime)||!['VPWW58','VPWW60'].every(code=>data.some(d=>d.dataTypeCode===code&&Array.isArray(d.warning?.class20Items))))throw Error('Unconfirmed warnings');return data;
+          }),
+          jmaJson('probability/data/probability/r8/'+office+'.json').then(data=>{if(!Array.isArray(data)||!data.length||!data.every(d=>jmaRecent(d.reportDatetime,36)&&Array.isArray(d.timeSeries)))throw Error('Unconfirmed outlook');return data;})
+        ]);
+        const value={warning,probability,fetchedAt:Date.now()};if(warning.status==='fulfilled'&&probability.status==='fulfilled')jmaCache.set(office,value);return value;
+      })();jmaPending.set(office,pending);try{return await pending;}finally{jmaPending.delete(office);}
+    }
+    function renderJma(panel,value,point,date){
+      const [office,region,town,name]=jmaPlaces[point];panel.replaceChildren();panel.className='jma-panel';
+      panel.append(make('h4','','氣象廳官方警戒 · '+name),make('p','weather-note','目前生效警報與未來警報級可能性分開顯示；官方區域比景點格點大，並非單一景點的精確預報。'));
+      const active=make('div','jma-current');panel.append(active);
+      if(value.warning.status==='fulfilled'){
+        const docs=value.warning.value,rows=[];let coverage=true;
+        docs.forEach(doc=>{const item=doc.warning?.class20Items?.find(a=>a.areaCode===town);if(!item){if(['VPWW58','VPWW60'].includes(doc.dataTypeCode))coverage=false;return;}
+          (item.kinds||[]).filter(k=>k.status==='発表'||k.status==='継続').forEach(k=>{rows.push((jmaWarningNames[k.code]||'未辨識警戒（'+k.code+'，請查看官方）')+' · 發布 '+jmaTime(doc.reportDatetime));});
+        });
+        active.append(make('strong','','現在生效（不代表所選未來日期）'));
+        if(rows.length){panel.classList.add('has-alert');const list=make('ul');[...new Set(rows)].forEach(row=>list.append(make('li','',row)));active.append(list);}
+        else active.append(make('p','',coverage?'目前資料未列出此地區的生效警報／注意報；不代表未來無風險。':'此地區警戒資料不完整，尚未確認，請查看官方。'));
+      }else active.append(make('p','jma-unknown','目前警報尚未確認：官方資料無法取得、格式異常或時效不足，請查看官方。'));
+      const outlook=make('div','jma-outlook');outlook.append(make('strong','','未來警報級可能性（高／中）'));panel.append(outlook);
+      if(value.probability.status==='fulfilled'){
+        const records=[];let covered=false;
+        value.probability.value.forEach(doc=>(doc.timeSeries||[]).forEach(series=>{
+          const codes=[region,office,...(office==='014100'?['014000']:[])];
+          const area=(series.areas||[]).find(a=>a.code===region)||(series.areas||[]).find(a=>codes.includes(a.code));if(!area)return;
+          const defs=series.timeDefineArray;if(!Array.isArray(defs))return;
+          const properties=(area.properties||[]).filter(p=>typeof p.type==='string'&&p.type.endsWith('の警報級の可能性'));
+          defs.forEach((def,i)=>{
+            const start=Date.parse(def.dateTime),match=/^P(?:(\d+)D)?(?:T(?:(\d+)H)?)?$/.exec(def.duration||'');
+            if(!match||!Number.isFinite(start))return;const end=start+(Number(match[1]||0)*24+Number(match[2]||0))*3600000;if(end<=Date.now()||end<=start)return;
+            const dayStart=Date.parse(date+'T00:00:00+09:00'),selected=start<dayStart+86400000&&end>dayStart;
+            if(selected&&properties.length&&properties.every(p=>Array.isArray(p.probabilities)&&['','中','高'].includes(p.probabilities[i])))covered=true;
+            properties.forEach(p=>{const level=p.probabilities?.[i];if(level!=='高'&&level!=='中')return;records.push({start,end,selected,level,scope:area.code,type:p.type.replace('の警報級の可能性',''),report:doc.reportDatetime});});
+          });
+        }));
+        outlook.append(make('p','jma-selected',(date.replaceAll('-','/'))+'：'+(records.some(r=>r.selected)?'有警報級可能性，見下方標示。':covered?'資料涵蓋時段未列「高／中」；不代表沒有風雪或行車風險。':'此日期超出可用資料或資料不完整，尚未確認。')));
+        const windRisk=records.filter(r=>r.type==='風（風雪）').sort((a,b)=>(b.level==='高')-(a.level==='高')||a.start-b.start)[0];
+        if(windRisk)outlook.append(make('p','jma-unknown','未來風（風雪）警報級可能性：'+windRisk.level+' · '+jmaTime(windRisk.start)+' 起（'+(jmaAreaNames[windRisk.scope]||windRisk.scope)+'）'));
+        const list=make('ul','jma-risk-list');list.tabIndex=0;list.setAttribute('aria-label','可上下捲動的官方警報級可能性時段');records.sort((a,b)=>a.start-b.start||a.type.localeCompare(b.type)).forEach(r=>{
+          const item=make('li','jma-risk '+(r.level==='高'?'risk-high':'risk-mid')+(r.selected?' is-selected':''));
+          item.append(make('strong','',r.type+'：'+r.level+(r.selected?' · 所選日期':'')),make('span','',jmaTime(r.start)+' ～ '+jmaTime(r.end)+' · '+(jmaAreaNames[r.scope]||r.scope)),make('small','','官方發布 '+jmaTime(r.report)));list.append(item);
+        });if(records.length)outlook.append(list);else outlook.append(make('p','','可用時段未列出「高／中」；請持續留意後續更新。'));
+      }else outlook.append(make('p','jma-unknown','未來警報級可能性尚未確認：官方資料無法取得、格式異常或已過期。'));
+      panel.append(make('p','weather-note','「風（風雪）」包含暴風或暴風雪的警報級可能性，尚不等於已發布警報。降雪少時，強風仍可能捲起地面積雪，造成吹雪與視線不佳。'));
+      const links=make('div','weather-tools');[
+        ['查看官方警報 ↗','https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code='+town],
+        ['查看官方早期注意資訊 ↗','https://www.jma.go.jp/bosai/probability/#area_type=offices&area_code='+office],
+        ['北海道道路通行資訊 ↗','https://www.drivetraffic.jp/map.html?t=r&area=01']
+      ].forEach(([text,url])=>{const a=make('a','action',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);});panel.append(links,make('p','weather-note','來源：日本氣象廳（原文警戒名稱）；取得 '+jmaTime(value.fetchedAt)+' 日本時間。警戒資料快取 5 分鐘；道路影響與實際封路須另查道路管理單位。'));
+    }
     function weatherCard(dayIndex){
       const card=make('section','card weather-card');card.setAttribute('aria-label','景點天氣預報');
       let today=forecastToday();
@@ -442,6 +517,7 @@
       function populateForecastDates(){dateSelect.replaceChildren();for(let n=0;n<7;n++){const value=forecastShift(today,n),option=make('option','',value.replaceAll('-','/'));option.value=value;dateSelect.append(option);}dateSelect.value=state.date;}
       populateForecastDates();dateLabel.append(dateSelect);
       const refresh=make('button','mini-button forecast-refresh','更新預報');refresh.type='button';controls.append(locationLabel,dateLabel,refresh);card.append(controls);
+      const jmaPanel=make('div','jma-panel');jmaPanel.setAttribute('aria-label','官方警戒資訊');jmaPanel.setAttribute('aria-live','polite');card.append(jmaPanel);
       const status=make('p','weather-load-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
       const result=make('div','forecast-result');card.append(status,result);
       const tools=make('details','weather-tools-details');tools.append(make('summary','','官方預報、降雪圖與警報'));
@@ -465,6 +541,7 @@
         if(index<0){result.append(make('p','weather-empty','此日期尚無可用預報，請選擇近期日期或稍後更新。'));return;}
         const label='每日預報';
         const header=make('div','forecast-summary');header.append(make('strong','',date.replaceAll('-','/')+' · '+label),make('div','forecast-condition',forecastDescription(data.daily.weather_code[index])));result.append(header);
+        const wind=make('div','forecast-wind-banner');wind.append(make('strong','','風速與陣風 · 景點模式預報'),make('p','','最大風速 '+forecastNumber(data.daily.wind_speed_10m_max[index],' m/s',1)+' ／ 最大陣風 '+forecastNumber(data.daily.wind_gusts_10m_max[index],' m/s',1)),make('span','','「小雪／晴朗」僅描述降水與天空狀況，無法單靠圖示判斷吹雪或道路風險。'));result.append(wind);
         const stats=make('dl','forecast-stats');
         const metric=(label,value)=>{const cell=make('div');cell.append(make('dt','',label),make('dd','',value));stats.append(cell);};
         metric('最低／最高氣溫',forecastNumber(data.daily.temperature_2m_min[index],'°C')+' ／ '+forecastNumber(data.daily.temperature_2m_max[index],'°C'));
@@ -488,7 +565,9 @@
       }
       async function update(force=false){
         const currentDay=forecastToday();if(currentDay!==today){today=currentDay;if(!forecastInRange(state.date,today))state.date=today;populateForecastDates();}
-        const token=++request,point=forecastPoints[state.point],date=state.date;
+        const token=++request,point=forecastPoints[state.point],date=state.date,pointId=state.point;
+        jmaPanel.className='jma-panel';jmaPanel.replaceChildren(make('p','','正在確認官方警戒資訊…'));
+        loadJma(jmaPlaces[pointId][0],force).then(value=>{if(token===request&&card.isConnected)renderJma(jmaPanel,value,pointId,date);}).catch(()=>{if(token===request&&card.isConnected)jmaPanel.replaceChildren(make('p','jma-unknown','官方警戒尚未確認，請查看下方官方警報連結。'));});
         position.textContent='查詢位置：'+point.name+'（'+point.lat.toFixed(4)+', '+point.lon.toFixed(4)+'）';reference.href=point.source;
         notice.textContent='顯示 '+today.replaceAll('-','/')+' 起的 7 天天氣預報；時間均為日本時間，可按「更新預報」重新取得資料。';
         result.replaceChildren();status.textContent='';refresh.disabled=false;result.setAttribute('aria-busy','false');
